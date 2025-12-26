@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>理紗さんの数学学習管理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-50">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        // Lucid Icons component wrapper
+        const Icon = ({ name, size = 18, className = "" }) => {
+            useEffect(() => {
+                lucide.createIcons();
+            }, [name]);
+            return <i data-lucide={name} style={{ width: size, height: size }} className={className}></i>;
+        };
+
+        const App = () => {
+            const appId = "risa-math-tracker-v1";
+            const units = [
+                { id: 'm2_1', subject: '数学Ⅱ', name: '式と証明', start: 1, end: 22, color: '#3b82f6' },
+                { id: 'm2_2', subject: '数学Ⅱ', name: '複素数', start: 23, end: 50, color: '#3b82f6' },
+                { id: 'm2_3', subject: '数学Ⅱ', name: '図形と方程式', start: 51, end: 89, color: '#3b82f6' },
+                { id: 'm2_4', subject: '数学Ⅱ', name: '三角関数', start: 90, end: 122, color: '#3b82f6' },
+                { id: 'm2_5', subject: '数学Ⅱ', name: '指数・対数関数', start: 123, end: 143, color: '#3b82f6' },
+                { id: 'm2_6', subject: '数学Ⅱ', name: '微分', start: 144, end: 165, color: '#3b82f6' },
+                { id: 'm2_7', subject: '数学Ⅱ', name: '積分', start: 166, end: 178, color: '#3b82f6' },
+                { id: 'mb_1', subject: '数学B', name: 'ベクトル', start: 1, end: 55, color: '#10b981' },
+                { id: 'mb_2', subject: '数学B', name: '数列', start: 56, end: 108, color: '#10b981' },
+                { id: 'mb_3', subject: '数学B', name: '確率分布と統計', start: 109, end: 117, color: '#10b981' },
+            ];
+
+            const [activeTab, setActiveTab] = useState('summary');
+            const [progressData, setProgressData] = useState(() => {
+                const saved = localStorage.getItem(appId);
+                if (saved) return JSON.parse(saved);
+                const initial = {};
+                units.forEach(unit => {
+                    initial[unit.id] = Array.from({ length: unit.end - unit.start + 1 }, (_, i) => ({
+                        id: unit.start + i,
+                        completed: false,
+                        understanding: 0,
+                        needsReview: false,
+                        date: '',
+                        memo: ''
+                    }));
+                });
+                return initial;
+            });
+
+            useEffect(() => {
+                localStorage.setItem(appId, JSON.stringify(progressData));
+            }, [progressData]);
+
+            const stats = useMemo(() => {
+                const unitStats = units.map(unit => {
+                    const data = progressData[unit.id];
+                    const completedCount = data.filter(d => d.completed).length;
+                    const progress = Math.round((completedCount / data.length) * 100);
+                    return { ...unit, completedCount, total: data.length, progress };
+                });
+                const totalVideos = unitStats.reduce((acc, curr) => acc + curr.total, 0);
+                const totalCompleted = unitStats.reduce((acc, curr) => acc + curr.completedCount, 0);
+                return { unitStats, totalVideos, totalCompleted, totalProgress: Math.round((totalCompleted / totalVideos) * 100) };
+            }, [progressData]);
+
+            const updateVideo = (unitId, videoIdx, field, value) => {
+                const newData = { ...progressData };
+                newData[unitId][videoIdx][field] = value;
+                setProgressData(newData);
+            };
+
+            const SummaryView = () => (
+                <div className="space-y-6">
+                    <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                        <div>
+                            <h2 className="text-sm font-medium text-slate-500 mb-1">全体の総合進捗率</h2>
+                            <div className="flex items-baseline gap-2">
+                                <span className="text-4xl font-bold text-slate-900">{stats.totalProgress}%</span>
+                                <span className="text-slate-400 text-sm">({stats.totalCompleted} / {stats.totalVideos})</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-1 gap-4">
+                        {stats.unitStats.map(unit => (
+                            <div key={unit.id} className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm">
+                                <div className="flex justify-between mb-2">
+                                    <span className="text-sm font-bold">{unit.name}</span>
+                                    <span className="text-sm font-mono">{unit.progress}%</span>
+                                </div>
+                                <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                                    <div className="h-full transition-all duration-500" style={{ width: `${unit.progress}%`, backgroundColor: unit.color }}></div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+
+            const UnitTable = ({ unit }) => (
+                <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                    <div className="p-4 bg-slate-50 border-b border-slate-100">
+                        <h2 className="text-xl font-bold">{unit.name}</h2>
+                    </div>
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left text-sm">
+                            <thead className="bg-slate-50 text-slate-500">
+                                <tr>
+                                    <th className="px-4 py-2">No.</th>
+                                    <th className="px-4 py-2">状況</th>
+                                    <th className="px-4 py-2">理解度</th>
+                                    <th className="px-4 py-2">復習</th>
+                                    <th className="px-4 py-2">メモ</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                                {progressData[unit.id].map((v, i) => (
+                                    <tr key={v.id} className={v.completed ? "bg-blue-50/30" : ""}>
+                                        <td className="px-4 py-3 font-mono text-slate-400">#{v.id}</td>
+                                        <td className="px-4 py-3">
+                                            <input type="checkbox" checked={v.completed} onChange={e => updateVideo(unit.id, i, 'completed', e.target.checked)} className="w-4 h-4 accent-blue-600" />
+                                        </td>
+                                        <td className="px-4 py-3">
+                                            <select value={v.understanding} onChange={e => updateVideo(unit.id, i, 'understanding', e.target.value)} className="bg-transparent border-none focus:ring-0">
+                                                <option value="0">-</option>
+                                                {[1,2,3,4,5].map(n => <option key={n} value={n}>★{n}</option>)}
+                                            </select>
+                                        </td>
+                                        <td className="px-4 py-3">
+                                            <input type="checkbox" checked={v.needsReview} onChange={e => updateVideo(unit.id, i, 'needsReview', e.target.checked)} className="w-4 h-4 accent-rose-500" />
+                                        </td>
+                                        <td className="px-4 py-3">
+                                            <input type="text" value={v.memo} onChange={e => updateVideo(unit.id, i, 'memo', e.target.value)} placeholder="..." className="w-full bg-transparent border-none focus:ring-0" />
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            );
+
+            return (
+                <div className="max-w-4xl mx-auto p-4">
+                    <div className="flex overflow-x-auto gap-2 mb-6 pb-2 scrollbar-hide">
+                        <button onClick={() => setActiveTab('summary')} className={`px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap ${activeTab === 'summary' ? 'bg-blue-600 text-white' : 'bg-white text-slate-500'}`}>
+                            サマリー
+                        </button>
+                        {units.map(u => (
+                            <button key={u.id} onClick={() => setActiveTab(u.id)} className={`px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap ${activeTab === u.id ? 'bg-blue-600 text-white' : 'bg-white text-slate-500'}`}>
+                                {u.name}
+                            </button>
+                        ))}
+                    </div>
+                    {activeTab === 'summary' ? <SummaryView /> : <UnitTable unit={units.find(u => u.id === activeTab)} />}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
